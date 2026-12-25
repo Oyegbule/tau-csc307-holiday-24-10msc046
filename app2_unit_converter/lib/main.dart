@@ -34,6 +34,112 @@ class CalculatorHomePage extends StatefulWidget {
 class _CalculatorHomePageState extends State<CalculatorHomePage> {
   int selectedIndex = 0;
 
+  String selectedCategory = 'Length';
+  String fromUnit = 'Metres';
+  String toUnit = 'Kilometres';
+
+  final TextEditingController amountController =
+      TextEditingController();
+
+  String result = '0.00';
+
+  final Map<String, List<String>> units = {
+    'Length': ['Metres', 'Kilometres', 'Centimetres'],
+    'Weight': ['Grams', 'Kilograms', 'Pounds'],
+    'Temperature': ['Celsius', 'Fahrenheit', 'Kelvin'],
+  };
+
+  @override
+  void dispose() {
+    amountController.dispose();
+    super.dispose();
+  }
+
+  double convertValue(double value) {
+    double baseValue = value;
+
+    // Convert the input to a standard unit first.
+    if (selectedCategory == 'Length') {
+      if (fromUnit == 'Kilometres') {
+        baseValue = value * 1000;
+      } else if (fromUnit == 'Centimetres') {
+        baseValue = value / 100;
+      }
+
+      if (toUnit == 'Kilometres') {
+        return baseValue / 1000;
+      } else if (toUnit == 'Centimetres') {
+        return baseValue * 100;
+      }
+      return baseValue;
+    }
+
+    if (selectedCategory == 'Weight') {
+      if (fromUnit == 'Kilograms') {
+        baseValue = value * 1000;
+      } else if (fromUnit == 'Pounds') {
+        baseValue = value * 453.59237;
+      }
+
+      if (toUnit == 'Kilograms') {
+        return baseValue / 1000;
+      } else if (toUnit == 'Pounds') {
+        return baseValue / 453.59237;
+      }
+      return baseValue;
+    }
+
+    // Temperature conversions use Celsius as the standard.
+    if (fromUnit == 'Fahrenheit') {
+      baseValue = (value - 32) * 5 / 9;
+    } else if (fromUnit == 'Kelvin') {
+      baseValue = value - 273.15;
+    }
+
+    if (toUnit == 'Fahrenheit') {
+      return (baseValue * 9 / 5) + 32;
+    } else if (toUnit == 'Kelvin') {
+      return baseValue + 273.15;
+    }
+
+    return baseValue;
+  }
+
+  void performConversion() {
+    final input = double.tryParse(amountController.text);
+
+    if (input == null) {
+      setState(() {
+        result = 'Enter a valid number';
+      });
+      return;
+    }
+
+    if (selectedCategory == 'Temperature' &&
+        fromUnit == 'Kelvin' &&
+        input < 0) {
+      setState(() {
+        result = 'Invalid Kelvin value';
+      });
+      return;
+    }
+
+    final converted = convertValue(input);
+
+    setState(() {
+      result = converted.toStringAsFixed(2);
+    });
+  }
+
+  void changeCategory(String category) {
+    setState(() {
+      selectedCategory = category;
+      fromUnit = units[category]![0];
+      toUnit = units[category]![1];
+      result = '0.00';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -70,19 +176,191 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
             ),
           ),
           Expanded(
-            child: Center(
-              child: Text(
-                selectedIndex == 0
-                    ? 'Unit Converter'
-                    : 'CGPA Calculator',
-                style: const TextStyle(
-                  fontSize: 24,
+            child: selectedIndex == 0
+                ? buildUnitConverter()
+                : const Center(
+                    child: Text(
+                      'CGPA Calculator coming next!',
+                      style: TextStyle(fontSize: 20),
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget buildUnitConverter() {
+    final availableUnits = units[selectedCategory]!;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Unit Converter',
+                style: TextStyle(
+                  fontSize: 26,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-            ),
+              const SizedBox(height: 6),
+              Text(
+                'Convert measurements quickly and easily.',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 24),
+
+              const Text(
+                'Select Category',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.category),
+                ),
+                items: units.keys.map((category) {
+                  return DropdownMenuItem(
+                    value: category,
+                    child: Text(category),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    changeCategory(value);
+                  }
+                },
+              ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'Enter Amount',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+
+              TextField(
+                controller: amountController,
+                keyboardType:
+                    const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                decoration: const InputDecoration(
+                  hintText: 'Enter a value',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.edit),
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'Convert From',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+
+              DropdownButtonFormField<String>(
+                value: fromUnit,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                ),
+                items: availableUnits.map((unit) {
+                  return DropdownMenuItem(
+                    value: unit,
+                    child: Text(unit),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      fromUnit = value;
+                    });
+                  }
+                },
+              ),
+
+              const SizedBox(height: 18),
+
+              const Text(
+                'Convert To',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+
+              DropdownButtonFormField<String>(
+                value: toUnit,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                ),
+                items: availableUnits.map((unit) {
+                  return DropdownMenuItem(
+                    value: unit,
+                    child: Text(unit),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      toUnit = value;
+                    });
+                  }
+                },
+              ),
+
+              const SizedBox(height: 24),
+
+              FilledButton.icon(
+                onPressed: performConversion,
+                icon: const Icon(Icons.calculate),
+                label: const Text('Convert'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.all(16),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              Card(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primaryContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Conversion Result',
+                        style: TextStyle(fontSize: 16),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        result,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 30,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text('$toUnit'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
