@@ -24,6 +24,22 @@ class SmartCalculatorApp extends StatelessWidget {
   }
 }
 
+// Stores the information for each course.
+class CourseEntry {
+  final TextEditingController codeController =
+      TextEditingController();
+
+  final TextEditingController creditController =
+      TextEditingController();
+
+  String grade = 'A';
+
+  void dispose() {
+    codeController.dispose();
+    creditController.dispose();
+  }
+}
+
 class CalculatorHomePage extends StatefulWidget {
   const CalculatorHomePage({super.key});
 
@@ -35,6 +51,7 @@ class CalculatorHomePage extends StatefulWidget {
 class _CalculatorHomePageState extends State<CalculatorHomePage> {
   int selectedIndex = 0;
 
+  // Unit converter variables.
   String selectedCategory = 'Length';
   String fromUnit = 'Metres';
   String toUnit = 'Kilometres';
@@ -50,17 +67,25 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
     'Temperature': ['Celsius', 'Fahrenheit', 'Kelvin'],
   };
 
+  // CGPA calculator variables.
+  final List<CourseEntry> courses = [CourseEntry()];
+
   @override
   void dispose() {
     amountController.dispose();
+
+    for (final course in courses) {
+      course.dispose();
+    }
+
     super.dispose();
   }
 
-  // Handles unit conversion calculations.
+  // UNIT CONVERTER
+
   double convertValue(double value) {
     double baseValue = value;
 
-    // Length: standard unit is metres.
     if (selectedCategory == 'Length') {
       if (fromUnit == 'Kilometres') {
         baseValue = value * 1000;
@@ -77,7 +102,6 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
       return baseValue;
     }
 
-    // Weight: standard unit is grams.
     if (selectedCategory == 'Weight') {
       if (fromUnit == 'Kilograms') {
         baseValue = value * 1000;
@@ -94,7 +118,6 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
       return baseValue;
     }
 
-    // Temperature: standard unit is Celsius.
     if (fromUnit == 'Fahrenheit') {
       baseValue = (value - 32) * 5 / 9;
     } else if (fromUnit == 'Kelvin') {
@@ -110,7 +133,6 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
     return baseValue;
   }
 
-  // Validates input and displays the result.
   void performConversion() {
     final input = double.tryParse(amountController.text.trim());
 
@@ -145,7 +167,6 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
     });
   }
 
-  // Updates available units when category changes.
   void changeCategory(String category) {
     setState(() {
       selectedCategory = category;
@@ -154,6 +175,23 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
       result = '0.00';
     });
   }
+
+  // CGPA COURSE MANAGEMENT
+
+  void addCourse() {
+    setState(() {
+      courses.add(CourseEntry());
+    });
+  }
+
+  void removeCourse(int index) {
+    final removedCourse = courses.removeAt(index);
+    removedCourse.dispose();
+
+    setState(() {});
+  }
+
+  // MAIN SCREEN
 
   @override
   Widget build(BuildContext context) {
@@ -190,20 +228,18 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
               },
             ),
           ),
+
           Expanded(
             child: selectedIndex == 0
                 ? buildUnitConverter()
-                : const Center(
-                    child: Text(
-                      'CGPA Calculator coming next!',
-                      style: TextStyle(fontSize: 20),
-                    ),
-                  ),
+                : buildCgpaCalculator(),
           ),
         ],
       ),
     );
   }
+
+  // UNIT CONVERTER SCREEN
 
   Widget buildUnitConverter() {
     final availableUnits = units[selectedCategory]!;
@@ -223,17 +259,21 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+
               const SizedBox(height: 6),
+
               Text(
                 'Convert measurements quickly and easily.',
                 style: TextStyle(color: Colors.grey[600]),
               ),
+
               const SizedBox(height: 24),
 
               const Text(
                 'Select Category',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+
               const SizedBox(height: 10),
 
               DropdownButtonFormField<String>(
@@ -261,6 +301,7 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
                 'Enter Amount',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+
               const SizedBox(height: 10),
 
               TextField(
@@ -283,6 +324,7 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
                 'Convert From',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+
               const SizedBox(height: 10),
 
               DropdownButtonFormField<String>(
@@ -311,6 +353,7 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
                 'Convert To',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
+
               const SizedBox(height: 10),
 
               DropdownButtonFormField<String>(
@@ -354,11 +397,10 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
                   padding: const EdgeInsets.all(22),
                   child: Column(
                     children: [
-                      const Text(
-                        'Conversion Result',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                      const Text('Conversion Result'),
+
                       const SizedBox(height: 10),
+
                       Text(
                         result,
                         textAlign: TextAlign.center,
@@ -367,7 +409,9 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+
                       const SizedBox(height: 5),
+
                       Text(toUnit),
                     ],
                   ),
@@ -375,6 +419,199 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // CGPA CALCULATOR SCREEN
+
+  Widget buildCgpaCalculator() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'CGPA Calculator',
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 6),
+
+              Text(
+                'Add your courses and grades to calculate your CGPA.',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+
+              const SizedBox(height: 24),
+
+              ...List.generate(
+                courses.length,
+                (index) => buildCourseCard(index),
+              ),
+
+              const SizedBox(height: 16),
+
+              OutlinedButton.icon(
+                onPressed: addCourse,
+                icon: const Icon(Icons.add),
+                label: const Text('Add Course'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.all(15),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              FilledButton.icon(
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'CGPA calculation will be added next.',
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.calculate),
+                label: const Text('Calculate CGPA'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.all(16),
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              Card(
+                color: Theme.of(context)
+                    .colorScheme
+                    .primaryContainer,
+                child: const Padding(
+                  padding: EdgeInsets.all(22),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Your CGPA',
+                        style: TextStyle(fontSize: 16),
+                      ),
+
+                      SizedBox(height: 10),
+
+                      Text(
+                        '--',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                      SizedBox(height: 5),
+
+                      Text('Your result will appear here.'),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // INDIVIDUAL COURSE CARD
+
+  Widget buildCourseCard(int index) {
+    final course = courses[index];
+
+    return Card(
+      key: ObjectKey(course),
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Course ${index + 1}',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+
+                IconButton(
+                  onPressed: () => removeCourse(index),
+                  tooltip: 'Remove course',
+                  icon: const Icon(
+                    Icons.delete_outline,
+                    color: Colors.red,
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 10),
+
+            TextField(
+              controller: course.codeController,
+              decoration: const InputDecoration(
+                labelText: 'Course Code',
+                hintText: 'e.g. CSC201',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.book),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            TextField(
+              controller: course.creditController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Credit Units',
+                hintText: 'e.g. 3',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.numbers),
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            DropdownButtonFormField<String>(
+              value: course.grade,
+              decoration: const InputDecoration(
+                labelText: 'Grade',
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.grade),
+              ),
+              items: ['A', 'B', 'C', 'D', 'E', 'F']
+                  .map((grade) {
+                return DropdownMenuItem<String>(
+                  value: grade,
+                  child: Text(grade),
+                );
+              }).toList(),
+              onChanged: (value) {
+                if (value != null) {
+                  setState(() {
+                    course.grade = value;
+                  });
+                }
+              },
+            ),
+          ],
         ),
       ),
     );
