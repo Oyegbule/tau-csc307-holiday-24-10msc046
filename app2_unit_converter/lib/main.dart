@@ -28,7 +28,8 @@ class CalculatorHomePage extends StatefulWidget {
   const CalculatorHomePage({super.key});
 
   @override
-  State<CalculatorHomePage> createState() => _CalculatorHomePageState();
+  State<CalculatorHomePage> createState() =>
+      _CalculatorHomePageState();
 }
 
 class _CalculatorHomePageState extends State<CalculatorHomePage> {
@@ -55,10 +56,11 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
     super.dispose();
   }
 
+  // Handles unit conversion calculations.
   double convertValue(double value) {
     double baseValue = value;
 
-    // Convert the input to a standard unit first.
+    // Length: standard unit is metres.
     if (selectedCategory == 'Length') {
       if (fromUnit == 'Kilometres') {
         baseValue = value * 1000;
@@ -71,9 +73,11 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
       } else if (toUnit == 'Centimetres') {
         return baseValue * 100;
       }
+
       return baseValue;
     }
 
+    // Weight: standard unit is grams.
     if (selectedCategory == 'Weight') {
       if (fromUnit == 'Kilograms') {
         baseValue = value * 1000;
@@ -86,10 +90,11 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
       } else if (toUnit == 'Pounds') {
         return baseValue / 453.59237;
       }
+
       return baseValue;
     }
 
-    // Temperature conversions use Celsius as the standard.
+    // Temperature: standard unit is Celsius.
     if (fromUnit == 'Fahrenheit') {
       baseValue = (value - 32) * 5 / 9;
     } else if (fromUnit == 'Kelvin') {
@@ -105,23 +110,32 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
     return baseValue;
   }
 
+  // Validates input and displays the result.
   void performConversion() {
-    final input = double.tryParse(amountController.text);
+    final input = double.tryParse(amountController.text.trim());
 
-    if (input == null) {
+    if (input == null || !input.isFinite) {
       setState(() {
         result = 'Enter a valid number';
       });
       return;
     }
 
-    if (selectedCategory == 'Temperature' &&
-        fromUnit == 'Kelvin' &&
-        input < 0) {
-      setState(() {
-        result = 'Invalid Kelvin value';
-      });
-      return;
+    if (selectedCategory == 'Temperature') {
+      double celsius = input;
+
+      if (fromUnit == 'Fahrenheit') {
+        celsius = (input - 32) * 5 / 9;
+      } else if (fromUnit == 'Kelvin') {
+        celsius = input - 273.15;
+      }
+
+      if (celsius < -273.15) {
+        setState(() {
+          result = 'Invalid temperature';
+        });
+        return;
+      }
     }
 
     final converted = convertValue(input);
@@ -131,6 +145,7 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
     });
   }
 
+  // Updates available units when category changes.
   void changeCategory(String category) {
     setState(() {
       selectedCategory = category;
@@ -353,7 +368,7 @@ class _CalculatorHomePageState extends State<CalculatorHomePage> {
                         ),
                       ),
                       const SizedBox(height: 5),
-                      Text('$toUnit'),
+                      Text(toUnit),
                     ],
                   ),
                 ),
