@@ -24,7 +24,7 @@ class NotesApp extends StatelessWidget {
   }
 }
 
-// Stores each note.
+// NOTE MODEL
 class Note {
   final String title;
   final String content;
@@ -34,6 +34,17 @@ class Note {
     required this.title,
     required this.content,
     required this.date,
+  });
+}
+
+// TASK MODEL
+class TaskItem {
+  final String title;
+  bool isCompleted;
+
+  TaskItem({
+    required this.title,
+    this.isCompleted = false,
   });
 }
 
@@ -47,14 +58,66 @@ class NotesHomePage extends StatefulWidget {
 class _NotesHomePageState extends State<NotesHomePage> {
   int selectedIndex = 0;
 
-  // Stores notes temporarily.
   final List<Note> notes = [];
+  final List<TaskItem> tasks = [];
+
+  // Search controllers.
+  final TextEditingController noteSearchController =
+      TextEditingController();
+
+  final TextEditingController taskSearchController =
+      TextEditingController();
+
+  String noteSearchQuery = '';
+  String taskSearchQuery = '';
+
+  @override
+  void dispose() {
+    noteSearchController.dispose();
+    taskSearchController.dispose();
+    super.dispose();
+  }
 
   String formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
   }
 
-  // Create or edit a note.
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // SEARCH NOTES BY TITLE ONLY.
+  List<Note> get filteredNotes {
+    final query = noteSearchQuery.trim().toLowerCase();
+
+    if (query.isEmpty) {
+      return notes;
+    }
+
+    return notes.where((note) {
+      return note.title.toLowerCase().contains(query);
+    }).toList();
+  }
+
+  // SEARCH TASKS BY TITLE.
+  List<TaskItem> get filteredTasks {
+    final query = taskSearchQuery.trim().toLowerCase();
+
+    if (query.isEmpty) {
+      return tasks;
+    }
+
+    return tasks.where((task) {
+      return task.title.toLowerCase().contains(query);
+    }).toList();
+  }
+
+  // CREATE AND EDIT NOTES.
   Future<void> openNoteEditor({Note? note}) async {
     final titleController = TextEditingController(
       text: note?.title ?? '',
@@ -173,7 +236,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  // Delete a note.
+  // DELETE NOTES.
   void deleteNote(Note note) {
     final index = notes.indexOf(note);
 
@@ -201,11 +264,96 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  void showMessage(String message) {
+  // ADD TASKS.
+  Future<void> addTask() async {
+    final taskController = TextEditingController();
+
+    final taskTitle = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Add New Task'),
+          content: TextField(
+            controller: taskController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Task Title',
+              hintText: 'e.g. Complete assignment',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+
+            FilledButton(
+              onPressed: () {
+                final title = taskController.text.trim();
+
+                if (title.isEmpty) {
+                  return;
+                }
+
+                Navigator.pop(dialogContext, title);
+              },
+              child: const Text('Add Task'),
+            ),
+          ],
+        );
+      },
+    );
+
+    taskController.dispose();
+
+    if (taskTitle == null || !mounted) return;
+
+    if (taskTitle.isEmpty) return;
+
+    setState(() {
+      tasks.insert(
+        0,
+        TaskItem(title: taskTitle),
+      );
+    });
+
+    showMessage('Task added successfully.');
+  }
+
+  // MARK OR UNMARK A TASK.
+  void toggleTask(TaskItem task, bool value) {
+    setState(() {
+      task.isCompleted = value;
+    });
+  }
+
+  // DELETE TASKS.
+  void deleteTask(TaskItem task) {
+    final index = tasks.indexOf(task);
+
+    if (index == -1) return;
+
+    setState(() {
+      tasks.removeAt(index);
+    });
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
+        content: Text('${task.title} deleted.'),
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () {
+            setState(() {
+              tasks.insert(
+                index > tasks.length ? tasks.length : index,
+                task,
+              );
+            });
+          },
+        ),
       ),
     );
   }
@@ -220,12 +368,11 @@ class _NotesHomePageState extends State<NotesHomePage> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        centerTitle: false,
       ),
 
       body: selectedIndex == 0
           ? buildNotesPage()
-          : buildTasksPlaceholder(),
+          : buildTasksPage(),
 
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
@@ -248,19 +395,23 @@ class _NotesHomePageState extends State<NotesHomePage> {
         ],
       ),
 
-      floatingActionButton: selectedIndex == 0
-          ? FloatingActionButton.extended(
-              onPressed: () => openNoteEditor(),
-              icon: const Icon(Icons.add),
-              label: const Text('New Note'),
-            )
-          : null,
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: selectedIndex == 0
+            ? () => openNoteEditor()
+            : addTask,
+        icon: const Icon(Icons.add),
+        label: Text(
+          selectedIndex == 0 ? 'New Note' : 'Add Task',
+        ),
+      ),
     );
   }
 
-  // NOTES SCREEN.
+  // NOTES SCREEN WITH FULL-PAGE SCROLLING.
   Widget buildNotesPage() {
-    return Padding(
+    final visibleNotes = filteredNotes;
+
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Center(
         child: ConstrainedBox(
@@ -287,18 +438,50 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
               const SizedBox(height: 20),
 
-              Expanded(
-                child: notes.isEmpty
-                    ? buildEmptyNotes()
-                    : ListView.builder(
-                        itemCount: notes.length,
-                        itemBuilder: (context, index) {
-                          final note = notes[index];
+              TextField(
+                controller: noteSearchController,
+                onChanged: (value) {
+                  setState(() {
+                    noteSearchQuery = value;
+                  });
+                },
+                decoration: InputDecoration(
+                  hintText: 'Search notes by title...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: noteSearchQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            noteSearchController.clear();
 
-                          return buildNoteCard(note);
-                        },
-                      ),
+                            setState(() {
+                              noteSearchQuery = '';
+                            });
+                          },
+                        ),
+                  border: const OutlineInputBorder(),
+                ),
               ),
+
+              const SizedBox(height: 20),
+
+              if (notes.isEmpty)
+                SizedBox(
+                  height: 300,
+                  child: buildEmptyNotes(),
+                )
+              else if (visibleNotes.isEmpty)
+                SizedBox(
+                  height: 300,
+                  child: buildNoResults(
+                    'No matching note titles found.',
+                  ),
+                )
+              else
+                ...visibleNotes.map(
+                  (note) => buildNoteCard(note),
+                ),
             ],
           ),
         ),
@@ -407,41 +590,184 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  // TASKS SCREEN PLACEHOLDER.
-  Widget buildTasksPlaceholder() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(25),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.checklist,
-              size: 65,
-              color: Colors.grey,
-            ),
+  // TASKS SCREEN WITH FULL-PAGE SCROLLING.
+  Widget buildTasksPage() {
+    final visibleTasks = filteredTasks;
 
-            const SizedBox(height: 15),
+    final completedTasks = tasks
+        .where((task) => task.isCompleted)
+        .length;
 
-            const Text(
-              'Task Manager',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Your Tasks',
+                style: TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
 
-            const SizedBox(height: 8),
+              const SizedBox(height: 6),
 
-            Text(
-              'Task management will be added in the next stage.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.grey[600],
+              Text(
+                '$completedTasks of ${tasks.length} tasks completed',
+                style: TextStyle(
+                  color: Colors.grey[600],
+                ),
               ),
-            ),
-          ],
+
+              const SizedBox(height: 20),
+
+              TextField(
+                controller: taskSearchController,
+                onChanged: (value) {
+                  setState(() {
+                    taskSearchQuery = value;
+                  });
+                },
+                decoration: InputDecoration(
+                  hintText: 'Search tasks...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: taskSearchQuery.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            taskSearchController.clear();
+
+                            setState(() {
+                              taskSearchQuery = '';
+                            });
+                          },
+                        ),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              if (tasks.isEmpty)
+                SizedBox(
+                  height: 300,
+                  child: buildEmptyTasks(),
+                )
+              else if (visibleTasks.isEmpty)
+                SizedBox(
+                  height: 300,
+                  child: buildNoResults(
+                    'No matching tasks found.',
+                  ),
+                )
+              else
+                ...visibleTasks.map(
+                  (task) => buildTaskCard(task),
+                ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  // EMPTY TASK MESSAGE.
+  Widget buildEmptyTasks() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.checklist,
+            size: 65,
+            color: Colors.grey[400],
+          ),
+
+          const SizedBox(height: 15),
+
+          const Text(
+            'No tasks yet',
+            style: TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            'Tap Add Task to create your first task.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.grey[600],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // NO SEARCH RESULTS MESSAGE.
+  Widget buildNoResults(String message) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.search_off,
+            size: 50,
+            color: Colors.grey,
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.grey[600],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // INDIVIDUAL TASK CARD.
+  Widget buildTaskCard(TaskItem task) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: CheckboxListTile(
+        value: task.isCompleted,
+        onChanged: (value) {
+          toggleTask(task, value ?? false);
+        },
+        title: Text(
+          task.title,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            decoration: task.isCompleted
+                ? TextDecoration.lineThrough
+                : TextDecoration.none,
+            color: task.isCompleted ? Colors.grey : null,
+          ),
+        ),
+        secondary: IconButton(
+          tooltip: 'Delete task',
+          onPressed: () {
+            deleteTask(task);
+          },
+          icon: const Icon(
+            Icons.delete_outline,
+            color: Colors.red,
+          ),
+        ),
+        controlAffinity: ListTileControlAffinity.leading,
       ),
     );
   }
