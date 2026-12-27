@@ -24,7 +24,7 @@ class ExpenseTrackerApp extends StatelessWidget {
   }
 }
 
-// Stores each income or expense transaction.
+// Stores each transaction.
 class ExpenseTransaction {
   final String title;
   final String category;
@@ -45,92 +45,238 @@ class ExpenseHomePage extends StatefulWidget {
   const ExpenseHomePage({super.key});
 
   @override
-  State<ExpenseHomePage> createState() => _ExpenseHomePageState();
+  State<ExpenseHomePage> createState() =>
+      _ExpenseHomePageState();
 }
 
 class _ExpenseHomePageState extends State<ExpenseHomePage> {
   int selectedIndex = 0;
 
-  // Sample transactions for the dashboard.
+  // Add transaction form controllers.
+  final TextEditingController titleController =
+      TextEditingController();
+
+  final TextEditingController amountController =
+      TextEditingController();
+
+  bool isIncome = false;
+
+  String selectedCategory = 'Food';
+
+  DateTime selectedDate = DateTime.now();
+
+  final List<String> incomeCategories = [
+    'Salary',
+    'Business',
+    'Freelance',
+    'Gift',
+    'Other',
+  ];
+
+  final List<String> expenseCategories = [
+    'Food',
+    'Transport',
+    'Shopping',
+    'Bills',
+    'Education',
+    'Health',
+    'Entertainment',
+    'Other',
+  ];
+
+  // Sample transactions.
   final List<ExpenseTransaction> transactions = [
     ExpenseTransaction(
       title: 'Monthly Salary',
       category: 'Salary',
       amount: 120000,
-      date: DateTime.now().subtract(const Duration(days: 1)),
+      date: DateTime.now().subtract(
+        const Duration(days: 1),
+      ),
       isIncome: true,
     ),
     ExpenseTransaction(
       title: 'Freelance Project',
       category: 'Work',
       amount: 35000,
-      date: DateTime.now().subtract(const Duration(days: 2)),
+      date: DateTime.now().subtract(
+        const Duration(days: 2),
+      ),
       isIncome: true,
     ),
     ExpenseTransaction(
       title: 'Groceries',
       category: 'Food',
       amount: 18000,
-      date: DateTime.now().subtract(const Duration(days: 3)),
+      date: DateTime.now().subtract(
+        const Duration(days: 3),
+      ),
       isIncome: false,
     ),
     ExpenseTransaction(
       title: 'Transportation',
       category: 'Transport',
       amount: 5000,
-      date: DateTime.now().subtract(const Duration(days: 4)),
+      date: DateTime.now().subtract(
+        const Duration(days: 4),
+      ),
       isIncome: false,
     ),
     ExpenseTransaction(
       title: 'Internet Subscription',
       category: 'Bills',
       amount: 3500,
-      date: DateTime.now().subtract(const Duration(days: 5)),
+      date: DateTime.now().subtract(
+        const Duration(days: 5),
+      ),
       isIncome: false,
     ),
   ];
 
-  // Calculates total income.
+  @override
+  void dispose() {
+    titleController.dispose();
+    amountController.dispose();
+    super.dispose();
+  }
+
+  // Calculate total income.
   double get totalIncome {
     return transactions
         .where((transaction) => transaction.isIncome)
-        .fold(0, (total, transaction) => total + transaction.amount);
+        .fold(
+          0,
+          (total, transaction) => total + transaction.amount,
+        );
   }
 
-  // Calculates total expenses.
+  // Calculate total expenses.
   double get totalExpenses {
     return transactions
         .where((transaction) => !transaction.isIncome)
-        .fold(0, (total, transaction) => total + transaction.amount);
+        .fold(
+          0,
+          (total, transaction) => total + transaction.amount,
+        );
   }
 
-  // Calculates available balance.
+  // Calculate available balance.
   double get balance => totalIncome - totalExpenses;
 
-  // Formats money in Naira.
   String formatMoney(double amount) {
     return '₦${amount.toStringAsFixed(2)}';
   }
 
-  // Formats transaction dates.
   String formatDate(DateTime date) {
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr',
       'May', 'Jun', 'Jul', 'Aug',
-      'Sep', 'Oct', 'Nov', 'Dec'
+      'Sep', 'Oct', 'Nov', 'Dec',
     ];
 
     return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  // Show a message.
+  void showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // Change between income and expense categories.
+  void changeTransactionType(bool value) {
+    setState(() {
+      isIncome = value;
+      selectedCategory = value
+          ? incomeCategories.first
+          : expenseCategories.first;
+    });
+  }
+
+  // Open the date picker.
+  Future<void> selectTransactionDate() async {
+    final pickedDate = await showDatePicker(
+      context: context,
+      initialDate: selectedDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+
+    if (pickedDate != null) {
+      setState(() {
+        selectedDate = pickedDate;
+      });
+    }
+  }
+
+  // Save a new transaction.
+  void saveTransaction() {
+    final title = titleController.text.trim();
+    final amount = double.tryParse(
+      amountController.text.trim(),
+    );
+
+    if (title.isEmpty) {
+      showMessage('Please enter a transaction title.');
+      return;
+    }
+
+    if (amount == null ||
+        !amount.isFinite ||
+        amount <= 0) {
+      showMessage('Please enter a valid amount.');
+      return;
+    }
+
+    setState(() {
+      transactions.insert(
+        0,
+        ExpenseTransaction(
+          title: title,
+          category: selectedCategory,
+          amount: amount,
+          date: selectedDate,
+          isIncome: isIncome,
+        ),
+      );
+
+      selectedIndex = 1;
+
+      titleController.clear();
+      amountController.clear();
+
+      isIncome = false;
+      selectedCategory = 'Food';
+      selectedDate = DateTime.now();
+    });
+
+    showMessage('Transaction added successfully.');
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: selectedIndex == 2
+            ? IconButton(
+                onPressed: () {
+                  setState(() {
+                    selectedIndex = 1;
+                  });
+                },
+                icon: const Icon(Icons.arrow_back),
+              )
+            : null,
         title: Text(
           selectedIndex == 0
               ? 'Expense Tracker'
-              : 'Transactions',
+              : selectedIndex == 1
+                  ? 'Transactions'
+                  : 'Add Transaction',
           style: const TextStyle(
             fontWeight: FontWeight.bold,
           ),
@@ -139,32 +285,48 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
       body: selectedIndex == 0
           ? buildDashboard()
-          : buildTransactionsPage(),
+          : selectedIndex == 1
+              ? buildTransactionsPage()
+              : buildAddTransactionPage(),
 
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            selectedIndex = index;
-          });
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long),
-            label: 'Transactions',
-          ),
-        ],
-      ),
+      bottomNavigationBar: selectedIndex == 2
+          ? null
+          : NavigationBar(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: (index) {
+                setState(() {
+                  selectedIndex = index;
+                });
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  selectedIcon: Icon(Icons.dashboard),
+                  label: 'Home',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long),
+                  label: 'Transactions',
+                ),
+              ],
+            ),
+
+      floatingActionButton: selectedIndex == 2
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () {
+                setState(() {
+                  selectedIndex = 2;
+                });
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('Add Transaction'),
+            ),
     );
   }
 
-  // HOME DASHBOARD
+  // HOME DASHBOARD.
   Widget buildDashboard() {
     final recentTransactions = transactions.take(4).toList();
 
@@ -188,14 +350,11 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
               Text(
                 'Here is an overview of your finances.',
-                style: TextStyle(
-                  color: Colors.grey[600],
-                ),
+                style: TextStyle(color: Colors.grey[600]),
               ),
 
               const SizedBox(height: 24),
 
-              // Balance card.
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
@@ -254,7 +413,6 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
               const SizedBox(height: 20),
 
-              // Income and expense summary cards.
               LayoutBuilder(
                 builder: (context, constraints) {
                   final cardWidth =
@@ -285,9 +443,9 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
               const SizedBox(height: 28),
 
-              // Recent transactions heading.
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment:
+                    MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
                     'Recent Transactions',
@@ -296,7 +454,6 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   TextButton(
                     onPressed: () {
                       setState(() {
@@ -307,16 +464,6 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
                   ),
                 ],
               ),
-
-              Text(
-                'Sample transactions for demonstration.',
-                style: TextStyle(
-                  color: Colors.grey[600],
-                  fontSize: 12,
-                ),
-              ),
-
-              const SizedBox(height: 10),
 
               ...recentTransactions.map(
                 (transaction) =>
@@ -329,7 +476,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     );
   }
 
-  // INCOME AND EXPENSE CARDS
+  // INCOME AND EXPENSE SUMMARY CARDS.
   Widget buildSummaryCard({
     required String title,
     required double amount,
@@ -345,11 +492,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                icon,
-                color: color,
-                size: 27,
-              ),
+              Icon(icon, color: color, size: 27),
 
               const SizedBox(height: 12),
 
@@ -381,7 +524,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     );
   }
 
-  // TRANSACTION LIST ITEM
+  // TRANSACTION LIST ITEM.
   Widget buildTransactionTile(
     ExpenseTransaction transaction,
   ) {
@@ -424,7 +567,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     );
   }
 
-  // ALL TRANSACTIONS SCREEN
+  // ALL TRANSACTIONS SCREEN.
   Widget buildTransactionsPage() {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
@@ -446,9 +589,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
               Text(
                 'View your recorded income and expenses.',
-                style: TextStyle(
-                  color: Colors.grey[600],
-                ),
+                style: TextStyle(color: Colors.grey[600]),
               ),
 
               const SizedBox(height: 20),
@@ -456,6 +597,168 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
               ...transactions.map(
                 (transaction) =>
                     buildTransactionTile(transaction),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ADD TRANSACTION SCREEN.
+  Widget buildAddTransactionPage() {
+    final categories = isIncome
+        ? incomeCategories
+        : expenseCategories;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'New Transaction',
+                style: TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 6),
+
+              Text(
+                'Enter the details of your transaction.',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+
+              const SizedBox(height: 25),
+
+              const Text(
+                'Transaction Type',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 10),
+
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: true,
+                    label: Text('Income'),
+                    icon: Icon(Icons.trending_up),
+                  ),
+                  ButtonSegment(
+                    value: false,
+                    label: Text('Expense'),
+                    icon: Icon(Icons.trending_down),
+                  ),
+                ],
+                selected: {isIncome},
+                onSelectionChanged: (selection) {
+                  changeTransactionType(selection.first);
+                },
+              ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'Transaction Title',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 10),
+
+              TextField(
+                controller: titleController,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Groceries',
+                  prefixIcon: Icon(Icons.edit),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'Amount (₦)',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 10),
+
+              TextField(
+                controller: amountController,
+                keyboardType:
+                    const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  hintText: 'Enter amount',
+                  prefixIcon: Icon(Icons.payments_outlined),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'Category',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 10),
+
+              DropdownButtonFormField<String>(
+                value: selectedCategory,
+                decoration: const InputDecoration(
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.category),
+                ),
+                items: categories.map((category) {
+                  return DropdownMenuItem(
+                    value: category,
+                    child: Text(category),
+                  );
+                }).toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    setState(() {
+                      selectedCategory = value;
+                    });
+                  }
+                },
+              ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                'Transaction Date',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+
+              const SizedBox(height: 10),
+
+              OutlinedButton.icon(
+                onPressed: selectTransactionDate,
+                icon: const Icon(Icons.calendar_month),
+                label: Text(formatDate(selectedDate)),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.all(16),
+                ),
+              ),
+
+              const SizedBox(height: 30),
+
+              FilledButton.icon(
+                onPressed: saveTransaction,
+                icon: const Icon(Icons.save),
+                label: const Text('Save Transaction'),
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.all(17),
+                ),
               ),
             ],
           ),
