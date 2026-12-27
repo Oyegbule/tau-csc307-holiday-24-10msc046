@@ -24,7 +24,6 @@ class ExpenseTrackerApp extends StatelessWidget {
   }
 }
 
-// Stores each transaction.
 class ExpenseTransaction {
   final String title;
   final String category;
@@ -51,8 +50,8 @@ class ExpenseHomePage extends StatefulWidget {
 
 class _ExpenseHomePageState extends State<ExpenseHomePage> {
   int selectedIndex = 0;
+  String selectedFilter = 'All';
 
-  // Add transaction form controllers.
   final TextEditingController titleController =
       TextEditingController();
 
@@ -60,9 +59,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
       TextEditingController();
 
   bool isIncome = false;
-
   String selectedCategory = 'Food';
-
   DateTime selectedDate = DateTime.now();
 
   final List<String> incomeCategories = [
@@ -84,54 +81,8 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     'Other',
   ];
 
-  // Sample transactions.
-  final List<ExpenseTransaction> transactions = [
-    ExpenseTransaction(
-      title: 'Monthly Salary',
-      category: 'Salary',
-      amount: 120000,
-      date: DateTime.now().subtract(
-        const Duration(days: 1),
-      ),
-      isIncome: true,
-    ),
-    ExpenseTransaction(
-      title: 'Freelance Project',
-      category: 'Work',
-      amount: 35000,
-      date: DateTime.now().subtract(
-        const Duration(days: 2),
-      ),
-      isIncome: true,
-    ),
-    ExpenseTransaction(
-      title: 'Groceries',
-      category: 'Food',
-      amount: 18000,
-      date: DateTime.now().subtract(
-        const Duration(days: 3),
-      ),
-      isIncome: false,
-    ),
-    ExpenseTransaction(
-      title: 'Transportation',
-      category: 'Transport',
-      amount: 5000,
-      date: DateTime.now().subtract(
-        const Duration(days: 4),
-      ),
-      isIncome: false,
-    ),
-    ExpenseTransaction(
-      title: 'Internet Subscription',
-      category: 'Bills',
-      amount: 3500,
-      date: DateTime.now().subtract(
-        const Duration(days: 5),
-      ),
-      isIncome: false,
-    ),
-  ];
+  // New users start with an empty transaction list.
+  final List<ExpenseTransaction> transactions = [];
 
   @override
   void dispose() {
@@ -163,10 +114,29 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
   // Calculate available balance.
   double get balance => totalIncome - totalExpenses;
 
+  // Filter transactions.
+  List<ExpenseTransaction> get filteredTransactions {
+    if (selectedFilter == 'Income') {
+      return transactions
+          .where((transaction) => transaction.isIncome)
+          .toList();
+    }
+
+    if (selectedFilter == 'Expenses') {
+      return transactions
+          .where((transaction) => !transaction.isIncome)
+          .toList();
+    }
+
+    return List<ExpenseTransaction>.from(transactions);
+  }
+
+  // Format money in Naira.
   String formatMoney(double amount) {
     return '₦${amount.toStringAsFixed(2)}';
   }
 
+  // Format dates.
   String formatDate(DateTime date) {
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr',
@@ -177,7 +147,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  // Show a message.
+  // Display messages.
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -187,7 +157,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     );
   }
 
-  // Change between income and expense categories.
+  // Switch between income and expense.
   void changeTransactionType(bool value) {
     setState(() {
       isIncome = value;
@@ -197,7 +167,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     });
   }
 
-  // Open the date picker.
+  // Select transaction date.
   Future<void> selectTransactionDate() async {
     final pickedDate = await showDatePicker(
       context: context,
@@ -216,6 +186,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
   // Save a new transaction.
   void saveTransaction() {
     final title = titleController.text.trim();
+
     final amount = double.tryParse(
       amountController.text.trim(),
     );
@@ -244,6 +215,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
         ),
       );
 
+      selectedFilter = 'All';
       selectedIndex = 1;
 
       titleController.clear();
@@ -255,6 +227,43 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     });
 
     showMessage('Transaction added successfully.');
+  }
+
+  // Delete a transaction and provide Undo.
+  void deleteTransaction(ExpenseTransaction transaction) {
+    final index = transactions.indexOf(transaction);
+
+    if (index == -1) return;
+
+    setState(() {
+      transactions.removeAt(index);
+    });
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('${transaction.title} deleted.'),
+        duration: const Duration(seconds: 5),
+        behavior: SnackBarBehavior.floating,
+        action: SnackBarAction(
+          label: 'UNDO',
+          onPressed: () {
+            setState(() {
+              final restoreIndex = index > transactions.length
+                  ? transactions.length
+                  : index;
+
+              transactions.insert(
+                restoreIndex,
+                transaction,
+              );
+            });
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -355,6 +364,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
               const SizedBox(height: 24),
 
+              // Balance card.
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
@@ -413,6 +423,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
               const SizedBox(height: 20),
 
+              // Income and expense cards.
               LayoutBuilder(
                 builder: (context, constraints) {
                   final cardWidth =
@@ -444,8 +455,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
               const SizedBox(height: 28),
 
               Row(
-                mainAxisAlignment:
-                    MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
                     'Recent Transactions',
@@ -465,10 +475,53 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
                 ],
               ),
 
-              ...recentTransactions.map(
-                (transaction) =>
-                    buildTransactionTile(transaction),
-              ),
+              if (recentTransactions.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      children: [
+                        const Icon(
+                          Icons.receipt_long,
+                          size: 45,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'No transactions yet',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Add your first transaction to start '
+                          'tracking your finances.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              selectedIndex = 2;
+                            });
+                          },
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add Transaction'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                ...recentTransactions.map(
+                  (transaction) =>
+                      buildTransactionTile(transaction),
+                ),
             ],
           ),
         ),
@@ -493,9 +546,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(icon, color: color, size: 27),
-
               const SizedBox(height: 12),
-
               Text(
                 title,
                 style: TextStyle(
@@ -503,9 +554,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
                   fontSize: 13,
                 ),
               ),
-
               const SizedBox(height: 5),
-
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
@@ -547,6 +596,8 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
         title: Text(
           transaction.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontWeight: FontWeight.w600,
           ),
@@ -554,10 +605,13 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
 
         subtitle: Text(
           '${transaction.category} • ${formatDate(transaction.date)}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
 
         trailing: Text(
-          '${transaction.isIncome ? '+' : '-'}${formatMoney(transaction.amount)}',
+          '${transaction.isIncome ? '+' : '-'}'
+          '${formatMoney(transaction.amount)}',
           style: TextStyle(
             color: color,
             fontWeight: FontWeight.bold,
@@ -567,8 +621,38 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     );
   }
 
-  // ALL TRANSACTIONS SCREEN.
+  // TRANSACTION WITH SWIPE-TO-DELETE.
+  Widget buildDismissibleTransactionTile(
+    ExpenseTransaction transaction,
+  ) {
+    return Dismissible(
+      key: ObjectKey(transaction),
+      direction: DismissDirection.endToStart,
+      onDismissed: (_) {
+        deleteTransaction(transaction);
+      },
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: Alignment.centerRight,
+        decoration: BoxDecoration(
+          color: Colors.red,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: const Icon(
+          Icons.delete,
+          color: Colors.white,
+          size: 28,
+        ),
+      ),
+      child: buildTransactionTile(transaction),
+    );
+  }
+
+  // ALL TRANSACTIONS SCREEN WITH FILTERS.
   Widget buildTransactionsPage() {
+    final visibleTransactions = filteredTransactions;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.all(20),
       child: Center(
@@ -588,16 +672,75 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
               const SizedBox(height: 8),
 
               Text(
-                'View your recorded income and expenses.',
+                'View and manage your income and expenses.',
                 style: TextStyle(color: Colors.grey[600]),
               ),
 
               const SizedBox(height: 20),
 
-              ...transactions.map(
-                (transaction) =>
-                    buildTransactionTile(transaction),
+              const Text(
+                'Filter Transactions',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                ),
               ),
+
+              const SizedBox(height: 12),
+
+              Wrap(
+                spacing: 10,
+                children: ['All', 'Income', 'Expenses'].map(
+                  (filter) {
+                    return ChoiceChip(
+                      label: Text(filter),
+                      selected: selectedFilter == filter,
+                      onSelected: (_) {
+                        setState(() {
+                          selectedFilter = filter;
+                        });
+                      },
+                    );
+                  },
+                ).toList(),
+              ),
+
+              const SizedBox(height: 18),
+
+              Text(
+                '${visibleTransactions.length} transaction(s)',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+
+              const SizedBox(height: 12),
+
+              if (transactions.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.receipt_long,
+                        size: 50,
+                        color: Colors.grey,
+                      ),
+                      SizedBox(height: 12),
+                      Text('No transactions yet.'),
+                    ],
+                  ),
+                )
+              else if (visibleTransactions.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(30),
+                  child: Text(
+                    'No transactions found in this category.',
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              else
+                ...visibleTransactions.map(
+                  (transaction) =>
+                      buildDismissibleTransactionTile(transaction),
+                ),
             ],
           ),
         ),
