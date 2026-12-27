@@ -24,6 +24,7 @@ class ExpenseTrackerApp extends StatelessWidget {
   }
 }
 
+// Stores each transaction.
 class ExpenseTransaction {
   final String title;
   final String category;
@@ -51,6 +52,9 @@ class ExpenseHomePage extends StatefulWidget {
 class _ExpenseHomePageState extends State<ExpenseHomePage> {
   int selectedIndex = 0;
   String selectedFilter = 'All';
+
+  // Monthly budget.
+  double monthlyBudget = 0;
 
   final TextEditingController titleController =
       TextEditingController();
@@ -81,7 +85,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     'Other',
   ];
 
-  // New users start with an empty transaction list.
+  // New users start with no transactions.
   final List<ExpenseTransaction> transactions = [];
 
   @override
@@ -111,8 +115,24 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
         );
   }
 
-  // Calculate available balance.
+  // Calculate current balance.
   double get balance => totalIncome - totalExpenses;
+
+  // Calculate expenses for the current month.
+  double get monthlyExpenses {
+    final now = DateTime.now();
+
+    return transactions
+        .where((transaction) {
+          return !transaction.isIncome &&
+              transaction.date.month == now.month &&
+              transaction.date.year == now.year;
+        })
+        .fold(
+          0,
+          (total, transaction) => total + transaction.amount,
+        );
+  }
 
   // Filter transactions.
   List<ExpenseTransaction> get filteredTransactions {
@@ -131,7 +151,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     return List<ExpenseTransaction>.from(transactions);
   }
 
-  // Format money in Naira.
+  // Format money.
   String formatMoney(double amount) {
     return '₦${amount.toStringAsFixed(2)}';
   }
@@ -155,6 +175,78 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  // Set or update monthly budget.
+  Future<void> editMonthlyBudget() async {
+    final controller = TextEditingController(
+      text: monthlyBudget > 0
+          ? monthlyBudget.toStringAsFixed(0)
+          : '',
+    );
+
+    final enteredAmount = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            monthlyBudget > 0
+                ? 'Update Monthly Budget'
+                : 'Set Monthly Budget',
+          ),
+          content: TextField(
+            controller: controller,
+            keyboardType:
+                const TextInputType.numberWithOptions(
+              decimal: true,
+            ),
+            decoration: const InputDecoration(
+              labelText: 'Budget Amount (₦)',
+              hintText: 'Enter your monthly budget',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(
+                  dialogContext,
+                  controller.text.trim(),
+                );
+              },
+              child: const Text('Save Budget'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (enteredAmount == null || !mounted) {
+      return;
+    }
+
+    final amount = double.tryParse(enteredAmount);
+
+    if (amount == null ||
+        !amount.isFinite ||
+        amount <= 0) {
+      showMessage('Please enter a valid budget amount.');
+      return;
+    }
+
+    setState(() {
+      monthlyBudget = amount;
+    });
+
+    showMessage('Monthly budget updated successfully.');
   }
 
   // Switch between income and expense.
@@ -229,7 +321,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     showMessage('Transaction added successfully.');
   }
 
-  // Delete a transaction and provide Undo.
+  // Delete transaction and provide Undo.
   void deleteTransaction(ExpenseTransaction transaction) {
     final index = transactions.indexOf(transaction);
 
@@ -452,6 +544,11 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
                 },
               ),
 
+              const SizedBox(height: 20),
+
+              // Monthly budget section.
+              buildBudgetCard(),
+
               const SizedBox(height: 28),
 
               Row(
@@ -524,6 +621,103 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  // MONTHLY BUDGET CARD.
+  Widget buildBudgetCard() {
+    final hasBudget = monthlyBudget > 0;
+    final remaining = monthlyBudget - monthlyExpenses;
+
+    final progress = hasBudget
+        ? (monthlyExpenses / monthlyBudget)
+            .clamp(0.0, 1.0)
+            .toDouble()
+        : 0.0;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Monthly Budget',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: editMonthlyBudget,
+                  icon: const Icon(Icons.edit, size: 17),
+                  label: Text(
+                    hasBudget ? 'Edit' : 'Set Budget',
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 10),
+
+            if (!hasBudget)
+              Text(
+                'Set a monthly spending limit to monitor '
+                'your expenses.',
+                style: TextStyle(
+                  color: Colors.grey[600],
+                ),
+              )
+            else ...[
+              Text(
+                formatMoney(monthlyExpenses),
+                style: const TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 5),
+
+              Text(
+                'Spent out of ${formatMoney(monthlyBudget)}',
+                style: TextStyle(
+                  color: Colors.grey[600],
+                ),
+              ),
+
+              const SizedBox(height: 16),
+
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 10,
+                  backgroundColor: Colors.grey.shade300,
+                ),
+              ),
+
+              const SizedBox(height: 12),
+
+              Text(
+                remaining >= 0
+                    ? '${formatMoney(remaining)} remaining'
+                    : 'Over budget by ${formatMoney(-remaining)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: remaining >= 0
+                      ? Colors.green
+                      : Colors.red,
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -621,7 +815,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     );
   }
 
-  // TRANSACTION WITH SWIPE-TO-DELETE.
+  // SWIPE-TO-DELETE.
   Widget buildDismissibleTransactionTile(
     ExpenseTransaction transaction,
   ) {
@@ -649,7 +843,7 @@ class _ExpenseHomePageState extends State<ExpenseHomePage> {
     );
   }
 
-  // ALL TRANSACTIONS SCREEN WITH FILTERS.
+  // ALL TRANSACTIONS SCREEN.
   Widget buildTransactionsPage() {
     final visibleTransactions = filteredTransactions;
 
