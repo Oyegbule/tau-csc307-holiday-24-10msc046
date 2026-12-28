@@ -1,5 +1,8 @@
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   runApp(const NotesApp());
@@ -61,7 +64,6 @@ class _NotesHomePageState extends State<NotesHomePage> {
   final List<Note> notes = [];
   final List<TaskItem> tasks = [];
 
-  // Search controllers.
   final TextEditingController noteSearchController =
       TextEditingController();
 
@@ -71,11 +73,124 @@ class _NotesHomePageState extends State<NotesHomePage> {
   String noteSearchQuery = '';
   String taskSearchQuery = '';
 
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    loadData();
+  }
+
   @override
   void dispose() {
     noteSearchController.dispose();
     taskSearchController.dispose();
     super.dispose();
+  }
+
+  // LOAD SAVED NOTES AND TASKS.
+  Future<void> loadData() async {
+    try {
+      final preferences =
+          await SharedPreferences.getInstance();
+
+      final savedNotes = preferences.getString('saved_notes');
+      final savedTasks = preferences.getString('saved_tasks');
+
+      final List<Note> loadedNotes = [];
+      final List<TaskItem> loadedTasks = [];
+
+      if (savedNotes != null) {
+        final decodedNotes = jsonDecode(savedNotes);
+
+        if (decodedNotes is List) {
+          for (final item in decodedNotes) {
+            final data = Map<String, dynamic>.from(item as Map);
+
+            loadedNotes.add(
+              Note(
+                title: data['title']?.toString() ?? '',
+                content: data['content']?.toString() ?? '',
+                date: DateTime.tryParse(
+                      data['date']?.toString() ?? '',
+                    ) ??
+                    DateTime.now(),
+              ),
+            );
+          }
+        }
+      }
+
+      if (savedTasks != null) {
+        final decodedTasks = jsonDecode(savedTasks);
+
+        if (decodedTasks is List) {
+          for (final item in decodedTasks) {
+            final data = Map<String, dynamic>.from(item as Map);
+
+            loadedTasks.add(
+              TaskItem(
+                title: data['title']?.toString() ?? '',
+                isCompleted: data['isCompleted'] == true,
+              ),
+            );
+          }
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        notes.addAll(loadedNotes);
+        tasks.addAll(loadedTasks);
+        isLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      showMessage('Could not load saved information.');
+    }
+  }
+
+  // SAVE NOTES AND TASKS LOCALLY.
+  Future<void> saveData() async {
+    try {
+      final preferences =
+          await SharedPreferences.getInstance();
+
+      final notesData = notes.map((note) {
+        return {
+          'title': note.title,
+          'content': note.content,
+          'date': note.date.toIso8601String(),
+        };
+      }).toList();
+
+      final tasksData = tasks.map((task) {
+        return {
+          'title': task.title,
+          'isCompleted': task.isCompleted,
+        };
+      }).toList();
+
+      await preferences.setString(
+        'saved_notes',
+        jsonEncode(notesData),
+      );
+
+      await preferences.setString(
+        'saved_tasks',
+        jsonEncode(tasksData),
+      );
+    } catch (error) {
+      if (mounted) {
+        showMessage('Could not save your information.');
+      }
+    }
   }
 
   String formatDate(DateTime date) {
@@ -229,6 +344,10 @@ class _NotesHomePageState extends State<NotesHomePage> {
       }
     });
 
+    await saveData();
+
+    if (!mounted) return;
+
     showMessage(
       note == null
           ? 'Note created successfully.'
@@ -246,6 +365,8 @@ class _NotesHomePageState extends State<NotesHomePage> {
       notes.removeAt(index);
     });
 
+    saveData();
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: const Text('Note deleted.'),
@@ -258,6 +379,8 @@ class _NotesHomePageState extends State<NotesHomePage> {
                 note,
               );
             });
+
+            saveData();
           },
         ),
       ),
@@ -294,9 +417,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
               onPressed: () {
                 final title = taskController.text.trim();
 
-                if (title.isEmpty) {
-                  return;
-                }
+                if (title.isEmpty) return;
 
                 Navigator.pop(dialogContext, title);
               },
@@ -320,14 +441,20 @@ class _NotesHomePageState extends State<NotesHomePage> {
       );
     });
 
+    await saveData();
+
+    if (!mounted) return;
+
     showMessage('Task added successfully.');
   }
 
-  // MARK OR UNMARK A TASK.
+  // MARK OR UNMARK TASKS.
   void toggleTask(TaskItem task, bool value) {
     setState(() {
       task.isCompleted = value;
     });
+
+    saveData();
   }
 
   // DELETE TASKS.
@@ -339,6 +466,8 @@ class _NotesHomePageState extends State<NotesHomePage> {
     setState(() {
       tasks.removeAt(index);
     });
+
+    saveData();
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -352,6 +481,8 @@ class _NotesHomePageState extends State<NotesHomePage> {
                 task,
               );
             });
+
+            saveData();
           },
         ),
       ),
@@ -370,9 +501,13 @@ class _NotesHomePageState extends State<NotesHomePage> {
         ),
       ),
 
-      body: selectedIndex == 0
-          ? buildNotesPage()
-          : buildTasksPage(),
+      body: isLoading
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : selectedIndex == 0
+              ? buildNotesPage()
+              : buildTasksPage(),
 
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
@@ -395,19 +530,21 @@ class _NotesHomePageState extends State<NotesHomePage> {
         ],
       ),
 
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: selectedIndex == 0
-            ? () => openNoteEditor()
-            : addTask,
-        icon: const Icon(Icons.add),
-        label: Text(
-          selectedIndex == 0 ? 'New Note' : 'Add Task',
-        ),
-      ),
+      floatingActionButton: isLoading
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: selectedIndex == 0
+                  ? () => openNoteEditor()
+                  : addTask,
+              icon: const Icon(Icons.add),
+              label: Text(
+                selectedIndex == 0 ? 'New Note' : 'Add Task',
+              ),
+            ),
     );
   }
 
-  // NOTES SCREEN WITH FULL-PAGE SCROLLING.
+  // NOTES SCREEN.
   Widget buildNotesPage() {
     final visibleNotes = filteredNotes;
 
@@ -525,7 +662,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  // INDIVIDUAL NOTE CARD.
+  // NOTE CARD.
   Widget buildNoteCard(Note note) {
     return Card(
       margin: const EdgeInsets.only(bottom: 14),
@@ -590,7 +727,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  // TASKS SCREEN WITH FULL-PAGE SCROLLING.
+  // TASKS SCREEN.
   Widget buildTasksPage() {
     final visibleTasks = filteredTasks;
 
@@ -738,7 +875,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  // INDIVIDUAL TASK CARD.
+  // TASK CARD.
   Widget buildTaskCard(TaskItem task) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
