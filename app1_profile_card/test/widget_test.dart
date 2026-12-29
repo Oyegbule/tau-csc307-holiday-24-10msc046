@@ -1,30 +1,51 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
-import 'package:app1_profile_card/main.dart';
+import '../lib/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  // Test 1: Check that the profile sections appear.
+  testWidgets('Student profile displays its information',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const StudentProfileApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(find.text('Student Digital ID'), findsOneWidget);
+    expect(find.text('Academic Information'), findsOneWidget);
+    expect(find.text('Matric Number'), findsOneWidget);
+    expect(find.text('Department'), findsOneWidget);
+    expect(find.text('Bio'), findsOneWidget);
+    expect(find.text('Contact Information'), findsOneWidget);
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  // Test 2: Check that Light and Dark modes work.
+  testWidgets('Theme button switches between light and dark mode',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const StudentProfileApp());
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byIcon(Icons.dark_mode), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Toggle theme'));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.light_mode), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Toggle theme'));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.dark_mode), findsOneWidget);
+  });
+
+  // Test 3: Check that the page can scroll.
+  testWidgets('Profile page scrolls to contact information',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const StudentProfileApp());
+
+    final contactHeading = find.text('Contact Information');
+
+    await tester.ensureVisible(contactHeading);
+    await tester.pumpAndSettle();
+
+    expect(contactHeading, findsOneWidget);
   });
 }
