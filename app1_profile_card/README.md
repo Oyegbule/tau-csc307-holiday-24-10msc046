@@ -1,17 +1,46 @@
-# app1_profile_card
+# Student Digital ID
 
-A new Flutter project.
+## Project Description
 
-## Getting Started
+Student Digital ID is a Flutter application that displays
+a student's academic and personal information in a digital
+identity card format.
 
-This project is a starting point for a Flutter application.
+## Features
 
-A few resources to get you started if this is your first Flutter project:
+- Displays student profile information.
+- Shows academic details such as department and level.
+- Includes a short student biography.
+- Displays contact information.
+- Supports Light Mode and Dark Mode.
+- Responsive layout for different screen sizes.
+- Scrollable interface.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## Technologies Used
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Flutter
+- Dart
+- Material Design 3
+- VS Code
+
+## How to Run
+
+1. Open the project folder in VS Code.
+2. Open the terminal.
+3. Run:
+
+   flutter pub get
+
+4. Start the application:
+
+   flutter run
+
+## Testing
+
+Automated widget tests are included.
+
+Run the tests using:
+
+   flutter test
+
+All three widget tests passed during development.
