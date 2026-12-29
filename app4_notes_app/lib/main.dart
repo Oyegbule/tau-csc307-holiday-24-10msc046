@@ -42,7 +42,7 @@ class Note {
 
 // TASK MODEL
 class TaskItem {
-  final String title;
+  String title;
   bool isCompleted;
 
   TaskItem({
@@ -94,8 +94,11 @@ class _NotesHomePageState extends State<NotesHomePage> {
       final preferences =
           await SharedPreferences.getInstance();
 
-      final savedNotes = preferences.getString('saved_notes');
-      final savedTasks = preferences.getString('saved_tasks');
+      final savedNotes =
+          preferences.getString('saved_notes');
+
+      final savedTasks =
+          preferences.getString('saved_tasks');
 
       final List<Note> loadedNotes = [];
       final List<TaskItem> loadedTasks = [];
@@ -105,7 +108,8 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
         if (decodedNotes is List) {
           for (final item in decodedNotes) {
-            final data = Map<String, dynamic>.from(item as Map);
+            final data =
+                Map<String, dynamic>.from(item as Map);
 
             loadedNotes.add(
               Note(
@@ -126,7 +130,8 @@ class _NotesHomePageState extends State<NotesHomePage> {
 
         if (decodedTasks is List) {
           for (final item in decodedTasks) {
-            final data = Map<String, dynamic>.from(item as Map);
+            final data =
+                Map<String, dynamic>.from(item as Map);
 
             loadedTasks.add(
               TaskItem(
@@ -193,10 +198,12 @@ class _NotesHomePageState extends State<NotesHomePage> {
     }
   }
 
+  // FORMAT DATES.
   String formatDate(DateTime date) {
     return '${date.day}/${date.month}/${date.year}';
   }
 
+  // DISPLAY MESSAGES.
   void showMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -448,6 +455,73 @@ class _NotesHomePageState extends State<NotesHomePage> {
     showMessage('Task added successfully.');
   }
 
+  // EDIT TASKS.
+  Future<void> editTask(TaskItem task) async {
+    final controller = TextEditingController(
+      text: task.title,
+    );
+
+    final updatedTitle = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Edit Task'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Task Title',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Cancel'),
+            ),
+
+            FilledButton(
+              onPressed: () {
+                final title = controller.text.trim();
+
+                if (title.isEmpty) {
+                  ScaffoldMessenger.of(dialogContext)
+                      .showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Task title cannot be empty.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
+
+                Navigator.pop(dialogContext, title);
+              },
+              child: const Text('Save Changes'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (updatedTitle == null || !mounted) return;
+
+    setState(() {
+      task.title = updatedTitle;
+    });
+
+    await saveData();
+
+    if (!mounted) return;
+
+    showMessage('Task updated successfully.');
+  }
+
   // MARK OR UNMARK TASKS.
   void toggleTask(TaskItem task, bool value) {
     setState(() {
@@ -544,7 +618,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  // NOTES SCREEN.
+  // NOTES SCREEN WITH FULL-PAGE SCROLLING.
   Widget buildNotesPage() {
     final visibleNotes = filteredNotes;
 
@@ -727,7 +801,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  // TASKS SCREEN.
+  // TASKS SCREEN WITH FULL-PAGE SCROLLING.
   Widget buildTasksPage() {
     final visibleTasks = filteredTasks;
 
@@ -875,7 +949,7 @@ class _NotesHomePageState extends State<NotesHomePage> {
     );
   }
 
-  // TASK CARD.
+  // INDIVIDUAL TASK CARD.
   Widget buildTaskCard(TaskItem task) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -894,15 +968,27 @@ class _NotesHomePageState extends State<NotesHomePage> {
             color: task.isCompleted ? Colors.grey : null,
           ),
         ),
-        secondary: IconButton(
-          tooltip: 'Delete task',
-          onPressed: () {
-            deleteTask(task);
-          },
-          icon: const Icon(
-            Icons.delete_outline,
-            color: Colors.red,
-          ),
+        secondary: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Edit task',
+              onPressed: () {
+                editTask(task);
+              },
+              icon: const Icon(Icons.edit_outlined),
+            ),
+            IconButton(
+              tooltip: 'Delete task',
+              onPressed: () {
+                deleteTask(task);
+              },
+              icon: const Icon(
+                Icons.delete_outline,
+                color: Colors.red,
+              ),
+            ),
+          ],
         ),
         controlAffinity: ListTileControlAffinity.leading,
       ),
