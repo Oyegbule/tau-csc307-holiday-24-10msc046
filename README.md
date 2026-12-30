@@ -91,7 +91,6 @@ An application for managing personal notes and tasks with local data storage.
 
 - Flutter
 - Dart
-- Visual Studio Code
 - Git and GitHub
 - SharedPreferences
 
