@@ -2,9 +2,7 @@
 
 ## Project Description
 
-Student Digital ID is a Flutter application that displays
-a student's academic and personal information in a digital
-identity card format.
+Student Digital ID is a Flutter application that displays a student's academic and personal information in a digital identity card format.
 
 ## Features
 
@@ -20,20 +18,22 @@ identity card format.
 
 - Flutter
 - Dart
-- Material Design 3
-- VS Code
 
 ## How to Run
 
-1. Open the project folder in VS Code.
+1. Open the project folder.
 2. Open the terminal.
 3. Run:
 
+   ```bash
    flutter pub get
+   ```
 
 4. Start the application:
 
+   ```bash
    flutter run
+   ```
 
 ## Testing
 
@@ -41,6 +41,8 @@ Automated widget tests are included.
 
 Run the tests using:
 
-   flutter test
+```bash
+flutter test
+```
 
 All three widget tests passed during development.
